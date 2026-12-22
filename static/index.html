@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentForge RL — Interactive Reinforcement Learning Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+
+<body>
+  <canvas id="water-ripple-canvas" aria-hidden="true"></canvas>
+
+  <div class="lab-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-orb">RL</div>
+        <div>
+          <div class="brand-title">AgentForge RL</div>
+          <div class="brand-sub">Q-Learning • SARSA • DQN • Double DQN • Exploration & Shaping Lab</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Studio sections">
+        <button class="nav-tab active" data-tab="lab">Train &amp; Lab</button>
+        <button class="nav-tab" data-tab="playback">Live Playback</button>
+        <button class="nav-tab" data-tab="compare">Compare &amp; M.Tech Suite</button>
+        <button class="nav-tab" data-tab="runs">Saved Runs</button>
+      </nav>
+
+      <div class="top-controls">
+        <div class="status-pill online" id="device-pill">
+          <span class="dot"></span>
+          <span id="device-text">PyTorch Ready</span>
+        </div>
+        <button class="btn-subtle" id="btn-theme" title="Toggle light/dark theme">☀️ Light</button>
+        <button class="btn-subtle active" id="btn-fx" title="Toggle water ripple visual effects">✨ FX</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: TRAIN & LAB -->
+    <section class="view active" id="view-lab">
+      <div class="lab-grid">
+        <aside class="panel config-panel">
+          <div class="panel-head">
+            <h2>Experiment Configuration</h2>
+            <span class="badge" id="env-paradigm-badge">discrete</span>
+          </div>
+
+          <form id="train-form" class="config-form">
+            <div class="field-group">
+              <label for="cfg-env">Environment</label>
+              <select id="cfg-env" class="input"></select>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="cfg-algo">Algorithm</label>
+                <select id="cfg-algo" class="input"></select>
+              </div>
+              <div class="field-group">
+                <label for="cfg-exp">Exploration</label>
+                <select id="cfg-exp" class="input"></select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="cfg-shaping">Reward Shaping</label>
+                <select id="cfg-shaping" class="input"></select>
+              </div>
+              <div class="field-group">
+                <label for="cfg-episodes">Episodes</label>
+                <input id="cfg-episodes" class="input" type="number" min="10" max="5000" value="400" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="cfg-lr">Learning Rate</label>
+                <input id="cfg-lr" class="input" type="number" step="0.0005" min="0.0001" max="1" value="0.1" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-gamma">Gamma (γ)</label>
+                <input id="cfg-gamma" class="input" type="number" step="0.01" min="0" max="1" value="0.99" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="cfg-decay">Decay Rate</label>
+                <input id="cfg-decay" class="input" type="number" step="0.001" min="0.8" max="1" value="0.995" />
+              </div>
+              <div class="field-group">
+                <label for="cfg-seed">Seed</label>
+                <input id="cfg-seed" class="input" type="number" min="0" max="99999" value="42" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group" style="flex:1;">
+                <label for="cfg-name">Run Name (optional)</label>
+                <input id="cfg-name" class="input" type="text" placeholder="auto-generated if blank" />
+              </div>
+              <label class="toggle-chip" id="slippery-wrap">
+                <input type="checkbox" id="cfg-slippery" checked /> Slippery
+              </label>
+            </div>
+
+            <button type="submit" class="btn-primary full-btn" id="btn-start-train">▶ Start Live Training</button>
+          </form>
+
+          <div class="progress-wrap hidden" id="train-progress-wrap">
+            <div class="progress-meta">
+              <span id="train-progress-label">Initializing...</span>
+              <span id="train-progress-pct" class="mono">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="train-progress-fill"></div>
+            </div>
+          </div>
+        </aside>
+
+        <main class="panel telemetry-panel">
+          <div class="kpi-strip">
+            <div class="kpi-card">
+              <div class="kpi-label">Episodes</div>
+              <div class="kpi-value mono" id="kpi-episodes">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Moving Avg Reward</div>
+              <div class="kpi-value mono accent-text" id="kpi-mean">0.00</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Success Rate</div>
+              <div class="kpi-value mono success-text" id="kpi-success">0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">AUC / Eps to Solve</div>
+              <div class="kpi-value mono amber-text" id="kpi-solve">—</div>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <h3 id="main-chart-title">Learning Curve</h3>
+                <span class="muted" id="main-chart-sub">Select a run or start training to stream live reward &amp; success trajectories</span>
+              </div>
+              <div class="legend">
+                <span class="leg-item"><i class="swatch cobalt"></i> Moving Avg</span>
+                <span class="leg-item"><i class="swatch raw"></i> Episode Reward</span>
+                <span class="leg-item"><i class="swatch amber"></i> Success / Exploration</span>
+              </div>
+            </div>
+            <canvas id="learning-chart" class="chart-canvas"></canvas>
+          </div>
+
+          <div class="policy-card hidden" id="policy-card">
+            <div class="chart-head">
+              <div>
+                <h3>Learned Value &amp; Policy Map</h3>
+                <span class="muted">Per-cell max Q(s, a) heatmap and greedy policy arrows</span>
+              </div>
+            </div>
+            <div id="policy-grid-container" class="policy-grid"></div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE PLAYBACK -->
+    <section class="view" id="view-playback">
+      <div class="playback-layout">
+        <div class="panel">
+          <div class="toolbar">
+            <select id="play-run-select" class="input"></select>
+            <select id="play-regime-select" class="input">
+              <option value="nominal">Nominal Dynamics</option>
+              <option value="deterministic">FrozenLake: Deterministic</option>
+              <option value="slippery">FrozenLake: Slippery</option>
+              <option value="heavy_gravity">Perturbed: Heavy Gravity</option>
+              <option value="short_pole">Perturbed: Short Pole (CartPole)</option>
+              <option value="high_wind">Perturbed: Low Control Force</option>
+              <option value="low_power">Perturbed: Low Engine Power (MountainCar)</option>
+            </select>
+            <input id="play-seed" class="input compact mono" type="number" value="101" style="width:90px;" title="Evaluation episode seed" />
+            <button class="btn-primary" id="btn-run-rollout">🎬 Run Rollout</button>
+            <button class="btn-subtle" id="btn-play-pause">⏯ Play / Pause</button>
+            <select id="play-speed" class="input compact" style="width:85px;">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+
+          <div class="sim-stage-wrap">
+            <canvas id="sim-canvas" class="sim-canvas"></canvas>
+            <div class="sim-hud mono" id="sim-hud">
+              Step: 0 / 0 • Reward: 0.00 • Outcome: Ready
+            </div>
+          </div>
+
+          <div class="scrubber-row">
+            <span class="mono muted">Step</span>
+            <input type="range" id="play-scrubber" min="0" max="0" value="0" style="flex:1;" />
+            <span id="play-step-badge" class="badge mono">0 / 0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: COMPARE & M.TECH SUITE -->
+    <section class="view" id="view-compare">
+      <div class="compare-layout">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>M.Tech Research &amp; Ablation Presets</h2>
+              <span class="muted">Run automated multi-configuration sweeps on shared seeds for fair comparison</span>
+            </div>
+            <div class="sweep-controls">
+              <select id="sweep-env" class="input compact">
+                <option value="FrozenLake-v1">FrozenLake 4x4</option>
+                <option value="CartPole-v1">CartPole-v1</option>
+                <option value="MountainCar-v0">MountainCar-v0</option>
+              </select>
+              <input id="sweep-episodes" class="input compact mono" type="number" min="40" max="1500" value="180" style="width:90px;" />
+              <button class="btn-primary" id="btn-sweep-explore">⚡ Exploration Study</button>
+              <button class="btn-primary" id="btn-sweep-shaping">🧭 Reward Shaping Study</button>
+              <button class="btn-primary" id="btn-sweep-algo">⚖️ DQN vs Double DQN</button>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <div>
+              <div class="subhead">
+                <h3>Select Runs to Overlay</h3>
+                <button class="btn-subtle" id="btn-clear-compare">Clear Overlay</button>
+              </div>
+              <div id="compare-run-list" class="compare-list"></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <h3>Multi-Run Sample Efficiency Curves</h3>
+                <div id="compare-legend" class="legend"></div>
+              </div>
+              <canvas id="compare-chart" class="chart-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <h3>Sample Efficiency &amp; Convergence Metrics</h3>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Run</th>
+                  <th>Environment</th>
+                  <th>Algorithm</th>
+                  <th>Exploration</th>
+                  <th>Shaping</th>
+                  <th>Mean Reward</th>
+                  <th>AUC</th>
+                  <th>Eps to Solve</th>
+                  <th>Success Rate</th>
+                </tr>
+              </thead>
+              <tbody id="compare-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Out-of-Distribution Generalization Evaluator</h2>
+              <span class="muted">Measure policy retention across perturbed gravity, pole length, wind, or slipperiness</span>
+            </div>
+            <div class="sweep-controls">
+              <select id="gen-run-select" class="input compact"></select>
+              <button class="btn-primary" id="btn-run-gen">🧪 Evaluate Generalization</button>
+            </div>
+          </div>
+          <div id="gen-results" class="gen-grid">
+            <div class="empty-msg">Pick a saved run and click Evaluate Generalization to test dynamics shift robustness.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SAVED RUNS -->
+    <section class="view" id="view-runs">
+      <div class="panel full-height">
+        <div class="panel-head">
+          <div>
+            <h2>Saved Experiments &amp; Artifacts</h2>
+            <span class="muted">Inspect checkpoints, Matplotlib figures, and CSV logs from CLI or Studio runs</span>
+          </div>
+          <button class="btn-subtle" id="btn-refresh-runs">↻ Refresh</button>
+        </div>
+        <div id="runs-cards" class="runs-cards"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/sim.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+
+</html>

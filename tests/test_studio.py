@@ -1,0 +1,92 @@
+"""End-to-end tests for M.Tech RL agents, reward shaping, exploration, and FastAPI studio."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from server import create_app
+from src.agents.dqn import DoubleDQNAgent
+from src.agents.sarsa import SARSAAgent
+from src.envs.make_env import make_env, shape_reward
+
+
+def test_sarsa_and_exploration_strategies(tmp_path: Path) -> None:
+    for mode in ("epsilon_greedy", "boltzmann", "ucb"):
+        agent = SARSAAgent(n_states=16, n_actions=4, exploration=mode, seed=7)
+        a0 = agent.select_action(0, training=True)
+        err = agent.update(0, a0, 1.0, 1, False, next_action=1)
+        assert isinstance(err, float)
+    ckpt = tmp_path / "sarsa.pkl"
+    agent.save(ckpt)
+    loaded = SARSAAgent.load(ckpt)
+    assert loaded.exploration == "ucb"
+
+
+def test_double_dqn_step_and_save(tmp_path: Path) -> None:
+    import numpy as np
+
+    agent = DoubleDQNAgent(state_dim=4, action_dim=2, batch_size=4, exploration="boltzmann", seed=1)
+    assert agent.double_dqn is True
+    for _ in range(8):
+        s = np.random.rand(4).astype(np.float32)
+        ns = np.random.rand(4).astype(np.float32)
+        agent.remember(s, 0, 1.0, ns, False)
+    loss = agent.train_step()
+    assert loss is not None
+    ckpt = tmp_path / "ddqn.pt"
+    agent.save(ckpt)
+    loaded = DoubleDQNAgent.load(ckpt)
+    assert loaded.double_dqn is True
+
+
+def test_reward_shaping_potential_and_dense() -> None:
+    env, _, _ = make_env("FrozenLake-v1", seed=42, is_slippery=False)
+    pbrs = shape_reward("FrozenLake-v1", 0, 1, 0.0, False, "potential", 0.99, env)
+    dense = shape_reward("FrozenLake-v1", 0, 5, 0.0, True, "dense", 0.99, env)
+    assert isinstance(pbrs, float) and pbrs != 0.0
+    assert dense == -0.5
+    env.close()
+
+
+def test_studio_api_train_rollout_generalize_and_delete() -> None:
+    client = TestClient(create_app())
+
+    r_cfg = client.get("/api/config")
+    assert r_cfg.status_code == 200
+    assert "double_dqn" in r_cfg.json()["algorithms"]
+
+    r_idx = client.get("/")
+    assert r_idx.status_code == 200
+    assert "AgentForge RL" in r_idx.text
+
+    run_name = "pytest_tmp_sarsa_lake"
+    try:
+        r_train = client.post(
+            "/api/train/stream",
+            json={
+                "env_id": "FrozenLake-v1",
+                "algorithm": "sarsa",
+                "exploration": "ucb",
+                "reward_shaping": "potential",
+                "episodes": 12,
+                "seed": 3,
+                "is_slippery": False,
+                "run_name": run_name,
+            },
+        )
+        assert r_train.status_code == 200
+        events = [json.loads(line[6:]) for line in r_train.text.splitlines() if line.startswith("data: ")]
+        assert any(e.get("type") == "completed" for e in events)
+
+        r_rollout = client.get(f"/api/runs/{run_name}/rollout?regime=deterministic")
+        assert r_rollout.status_code == 200
+        assert len(r_rollout.json()["frames"]) >= 2
+
+        r_gen = client.post(f"/api/runs/{run_name}/generalize?episodes=5")
+        assert r_gen.status_code == 200
+        assert len(r_gen.json()["regimes"]) == 2
+    finally:
+        client.delete(f"/api/runs/{run_name}")

@@ -3,11 +3,11 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "learning-agents-playground"
-version = "0.1.0"
-description = "A reproducible reinforcement learning playground with Q-learning and DQN."
+name = "agentforge-rl"
+version = "2.0.0"
+description = "Interactive Reinforcement Learning & Agent Research Studio (Q-Learning, SARSA, DQN, Double DQN)."
 readme = "README.md"
-authors = [{ name = "Huynh Mai Linh Nguyen" }]
+authors = [{ name = "Abhijeet Choudhary" }]
 requires-python = ">=3.10"
 dependencies = [
     "gymnasium>=0.29.0",
@@ -16,7 +16,10 @@ dependencies = [
     "matplotlib>=3.7.0",
     "pandas>=2.0.0",
     "pyyaml>=6.0",
-    "streamlit>=1.28.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "httpx>=0.27.0",
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]

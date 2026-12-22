@@ -43,7 +43,9 @@ def train_q_learning(
     env_id = config["env_id"]
     episodes = int(config.get("episodes", 5000))
     is_slippery = bool(config.get("is_slippery", True))
-    success_threshold = float(config.get("success_threshold", 0.0))
+    default_thresh = 1.0 if env_id.startswith("FrozenLake") else 0.0
+    raw_thresh = config.get("success_threshold")
+    success_threshold = default_thresh if raw_thresh is None or float(raw_thresh) == 0.0 and env_id.startswith("FrozenLake") else float(raw_thresh)
 
     set_seed(seed)
     env, obs_space, action_space = make_env(

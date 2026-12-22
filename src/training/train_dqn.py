@@ -108,6 +108,7 @@ def train_dqn(
 
                 agent.remember(state, action, float(reward), next_state, done_flag)
                 state = next_state
+                done = done_flag
                 total_reward += float(reward)
                 steps += 1
                 global_step += 1

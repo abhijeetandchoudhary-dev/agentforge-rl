@@ -39,8 +39,8 @@ def main() -> None:
         layout="wide",
     )
 
-    st.title("Learning Agents Playground")
-    st.caption("Visualize RL training logs — author: Huynh Mai Linh Nguyen")
+    st.title("AgentForge RL")
+    st.caption("Visualize RL training logs — AgentForge RL Studio")
 
     st.sidebar.header("Run Selection")
     results_path = DEFAULT_RESULTS_DIR

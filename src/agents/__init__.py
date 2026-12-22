@@ -1,20 +1,18 @@
-"""RL agent implementations."""
+"""RL agents package."""
 
+from src.agents.dqn import DoubleDQNAgent, DQNAgent, QNetwork
+from src.agents.exploration import EXPLORATION_STRATEGIES, select_with_exploration
 from src.agents.q_learning import QLearningAgent
 from src.agents.random_agent import RandomAgent
+from src.agents.sarsa import SARSAAgent
 
 __all__ = [
+    "EXPLORATION_STRATEGIES",
+    "select_with_exploration",
     "RandomAgent",
     "QLearningAgent",
-    "DQNAgent",
+    "SARSAAgent",
     "QNetwork",
+    "DQNAgent",
+    "DoubleDQNAgent",
 ]
-
-
-def __getattr__(name: str):
-    """Lazy-load torch-dependent agents to keep import side effects minimal."""
-    if name in {"DQNAgent", "QNetwork"}:
-        from src.agents.dqn import DQNAgent, QNetwork
-
-        return DQNAgent if name == "DQNAgent" else QNetwork
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

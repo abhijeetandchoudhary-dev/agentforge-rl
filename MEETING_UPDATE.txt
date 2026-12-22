@@ -1,0 +1,19 @@
+PROJECT: AgentForge RL Studio (learning-agents-playground)
+PATH: a:\tech fortune internship\projects\learning-agents-playground
+URL: http://127.0.0.1:8004/
+
+WHAT CHANGED FROM ORIGINAL REPO:
+1. Replaced visualization-only Streamlit dashboard with a full FastAPI + Cyber-Cobalt & Solar-Amber interactive studio (server.py + static/index.html, styles.css, sim.js, app.js).
+2. Fixed critical bugs in original codebase:
+   - train_dqn.py never updated `done = done_flag`, causing CartPole episodes to keep calling env.step() after termination.
+   - train_q_learning.py used `success_threshold: 0.0` on FrozenLake, falsely logging 0-reward failures as 100% success.
+   - Added isolated `.venv` with working CPU PyTorch 2.16.0 + Gymnasium 1.4.0.
+3. Added M.Tech-level RL research suite:
+   - Algorithms: Q-Learning, On-Policy SARSA, DQN (Huber loss + grad clipping), Double DQN, Random baseline.
+   - Exploration strategies: epsilon-greedy, Boltzmann softmax, and UCB.
+   - Reward shaping: none, Potential-Based Reward Shaping (PBRS), and dense heuristic shaping.
+   - Sample efficiency metrics: AUC, episodes-to-solve, final window mean, multi-run overlay sweeps.
+   - Interactive HTML5 Canvas live rollout simulator & out-of-distribution generalization evaluator across perturbed gravity, pole length, wind, and slippery regimes.
+
+TESTS:
+- .\.venv\Scripts\python.exe -m pytest -v -> 15 passed (tests/test_smoke.py + tests/test_studio.py).
