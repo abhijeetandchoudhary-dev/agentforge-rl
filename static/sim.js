@@ -1,10 +1,10 @@
 /**
- * Canvas simulators, HiDPI chart renderers, and fluid water-ripple FX for AgentForge RL.
+ * Canvas Charting, Simulator Arena Renderer, & Corner-Reticle Calibration VFX (no water ripples).
  */
 window.RLSim = (() => {
   let fxEnabled = true;
-  const ripples = [];
-  let rippleLoop = false;
+  const reticles = [];
+  let fxActive = false;
 
   function sizeHiDPI(canvas, minH = 260) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -22,69 +22,96 @@ window.RLSim = (() => {
     return { ctx, w, h };
   }
 
-  function spawnRipple(x, y, maxR = 72, rings = 3, duration = 660) {
+  function themeTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    return {
+      ink: cs.getPropertyValue("--ink").trim() || "#1c1c18",
+      muted: cs.getPropertyValue("--ink-muted").trim() || "#4b4e54",
+      navy: cs.getPropertyValue("--navy").trim() || "#1e3a5f",
+      brass: cs.getPropertyValue("--brass").trim() || "#b45309",
+      crimson: cs.getPropertyValue("--crimson").trim() || "#9f1239",
+      paperLow: cs.getPropertyValue("--paper-low").trim() || "#f4f1ea",
+      paperCard: cs.getPropertyValue("--paper-card").trim() || "#ffffff",
+      rule: cs.getPropertyValue("--rule").trim() || "#1c1c18",
+    };
+  }
+
+  /* Bespoke VFX: Tactical Architectural Corner-Bracket Reticle (zero ripples) */
+  function spawnReticle(x, y) {
     if (!fxEnabled) return;
-    const now = performance.now();
-    for (let i = 0; i < rings; i++) {
-      ripples.push({
-        x, y, maxR: maxR * (1 - i * 0.14),
-        start: now + i * 65,
-        duration: duration + i * 90,
-        rgb: i % 2 === 0 ? "56, 189, 248" : "245, 158, 11",
-        lineWidth: Math.max(1.0, 2.3 - i * 0.45),
-      });
-    }
-    if (!rippleLoop) {
-      rippleLoop = true;
-      requestAnimationFrame(drawRipples);
+    reticles.push({ x, y, start: performance.now(), duration: 380 });
+    if (!fxActive) {
+      fxActive = true;
+      requestAnimationFrame(drawReticles);
     }
   }
 
-  function drawRipples(now) {
-    const c = document.getElementById("water-ripple-canvas");
-    if (!c) { rippleLoop = false; return; }
+  function drawReticles(now) {
+    const c = document.getElementById("reticle-fx-canvas");
+    if (!c) { fxActive = false; return; }
     const { ctx, w, h } = sizeHiDPI(c, window.innerHeight);
     ctx.clearRect(0, 0, w, h);
+    const tok = themeTokens();
 
-    for (let i = ripples.length - 1; i >= 0; i--) {
-      const rp = ripples[i];
-      if (now < rp.start) continue;
-      const t = (now - rp.start) / rp.duration;
-      if (t >= 1) { ripples.splice(i, 1); continue; }
-      const ease = 1 - Math.pow(1 - t, 4);
-      const radius = Math.max(1, rp.maxR * ease);
-      const fadeIn = t < 0.18 ? Math.sin((t / 0.18) * (Math.PI / 2)) : 1;
-      const alpha = fadeIn * Math.pow(1 - t, 1.8) * 0.55;
+    for (let i = reticles.length - 1; i >= 0; i--) {
+      const rt = reticles[i];
+      const t = (now - rt.start) / rt.duration;
+      if (t >= 1) { reticles.splice(i, 1); continue; }
+      const ease = 1 - Math.pow(1 - t, 3);
+      const half = 6 + ease * 18;
+      const arm = 7;
+      const alpha = (1 - t) * 0.85;
 
-      ctx.strokeStyle = `rgba(${rp.rgb}, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.7, rp.lineWidth * (1 - t * 0.45));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = tok.brass;
+      ctx.lineWidth = 1.6;
+
+      // 4 square bracket corners around pointer
+      const corners = [
+        [-1, -1], [1, -1], [-1, 1], [1, 1],
+      ];
+      for (const [sx, sy] of corners) {
+        const cx = rt.x + sx * half;
+        const cy = rt.y + sy * half;
+        ctx.beginPath();
+        ctx.moveTo(cx - sx * arm, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy - sy * arm);
+        ctx.stroke();
+      }
+
+      // Faint hairline cross tick
+      ctx.strokeStyle = tok.navy;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
+      ctx.moveTo(rt.x - 5, rt.y);
+      ctx.lineTo(rt.x + 5, rt.y);
+      ctx.moveTo(rt.x, rt.y - 5);
+      ctx.lineTo(rt.x, rt.y + 5);
       ctx.stroke();
+      ctx.restore();
     }
 
-    if (ripples.length > 0) requestAnimationFrame(drawRipples);
-    else { ctx.clearRect(0, 0, w, h); rippleLoop = false; }
+    if (reticles.length > 0) requestAnimationFrame(drawReticles);
+    else { ctx.clearRect(0, 0, w, h); fxActive = false; }
   }
 
   function initFX() {
     document.addEventListener("pointerdown", (e) => {
-      spawnRipple(e.clientX, e.clientY, 68, 3, 620);
+      spawnReticle(e.clientX, e.clientY);
     });
   }
 
-  function triggerThemeReveal(event, onToggle) {
-    if (!fxEnabled || !event) { onToggle(); return; }
-    const x = event.clientX ?? window.innerWidth / 2;
-    const y = event.clientY ?? window.innerHeight / 2;
-    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-    spawnRipple(x, y, maxR * 0.92, 4, 820);
+  /* Horizontal Drafting Shutter Transition (replaces circular water reveal) */
+  function triggerThemeShutter(_event, onToggle) {
+    if (!fxEnabled) { onToggle(); return; }
     if (typeof document.startViewTransition === "function") {
       const vt = document.startViewTransition(onToggle);
       vt.ready.then(() => {
         document.documentElement.animate(
-          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
-          { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
+          { clipPath: ["inset(0 100% 0 0)", "inset(0 0% 0 0)"] },
+          { duration: 420, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" }
         );
       }).catch(() => {});
       return;
@@ -94,8 +121,9 @@ window.RLSim = (() => {
 
   function drawSeriesChart(canvas, seriesList) {
     if (!canvas) return;
-    const { ctx, w, h } = sizeHiDPI(canvas, 280);
+    const { ctx, w, h } = sizeHiDPI(canvas, 290);
     ctx.clearRect(0, 0, w, h);
+    const tok = themeTokens();
 
     const pad = { top: 18, right: 20, bottom: 28, left: 48 };
     const pw = w - pad.left - pad.right;
@@ -103,16 +131,15 @@ window.RLSim = (() => {
 
     const valid = (seriesList || []).filter((s) => s.values && s.values.length > 0);
     if (!valid.length) {
-      ctx.fillStyle = "#8ea6c9";
-      ctx.font = "13px Inter, sans-serif";
+      ctx.fillStyle = tok.muted;
+      ctx.font = "12px 'Space Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText("No data points yet — run an experiment or select a saved run.", w / 2, h / 2);
+      ctx.fillText("NO TELEMETRY RECORDED — START A RUN ON THE LEFT BENCH", w / 2, h / 2);
       return;
     }
 
-    let minY = Infinity, maxY = -Infinity, maxLen = 1;
+    let minY = Infinity, maxY = -Infinity;
     for (const s of valid) {
-      maxLen = Math.max(maxLen, s.values.length);
       for (const v of s.values) {
         if (v < minY) minY = v;
         if (v > maxY) maxY = v;
@@ -123,20 +150,32 @@ window.RLSim = (() => {
     minY -= spanY * 0.08;
     maxY += spanY * 0.08;
 
-    ctx.strokeStyle = "rgba(142, 166, 201, 0.16)";
-    ctx.lineWidth = 1;
-    ctx.font = "11px 'JetBrains Mono', monospace";
-    ctx.fillStyle = "#8ea6c9";
+    ctx.font = "10px 'Space Mono', monospace";
+    ctx.fillStyle = tok.muted;
     ctx.textAlign = "right";
+
     for (let g = 0; g <= 4; g++) {
       const yVal = minY + ((maxY - minY) * g) / 4;
       const yPx = pad.top + ph - (g / 4) * ph;
+      ctx.strokeStyle = g === 0 ? tok.rule : "rgba(128, 128, 128, 0.24)";
+      ctx.lineWidth = g === 0 ? 1.2 : 0.8;
+      if (g > 0) ctx.setLineDash([3, 3]);
+      else ctx.setLineDash([]);
       ctx.beginPath();
       ctx.moveTo(pad.left, yPx);
       ctx.lineTo(pad.left + pw, yPx);
       ctx.stroke();
-      ctx.fillText(yVal.toFixed(1), pad.left - 8, yPx + 4);
+      ctx.fillText(yVal.toFixed(2), pad.left - 8, yPx + 3);
     }
+    ctx.setLineDash([]);
+
+    // Vertical Y axis line
+    ctx.strokeStyle = tok.rule;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, pad.top);
+    ctx.lineTo(pad.left, pad.top + ph);
+    ctx.stroke();
 
     for (const s of valid) {
       const vals = s.values;
@@ -157,8 +196,9 @@ window.RLSim = (() => {
 
   function renderEnvironmentFrame(canvas, rollout, stepIdx) {
     if (!canvas || !rollout || !rollout.frames?.length) return;
-    const { ctx, w, h } = sizeHiDPI(canvas, 380);
+    const { ctx, w, h } = sizeHiDPI(canvas, 390);
     ctx.clearRect(0, 0, w, h);
+    const tok = themeTokens();
 
     const frame = rollout.frames[Math.max(0, Math.min(rollout.frames.length - 1, stepIdx))];
     const envId = rollout.env_id || "";
@@ -167,53 +207,39 @@ window.RLSim = (() => {
       const grid = rollout.grid;
       const rows = grid.length;
       const cols = grid[0].length;
-      const cell = Math.min((w - 80) / cols, (h - 60) / rows, 84);
+      const cell = Math.min((w - 90) / cols, (h - 70) / rows, 84);
       const ox = (w - cell * cols) / 2;
       const oy = (h - cell * rows) / 2 + 12;
       const pos = Number(frame.obs || 0);
       const pr = Math.floor(pos / cols);
       const pc = pos % cols;
 
-      const tileColors = {
-        S: "rgba(56, 189, 248, 0.28)",
-        F: "rgba(148, 163, 184, 0.16)",
-        H: "rgba(244, 63, 94, 0.28)",
-        G: "rgba(16, 185, 129, 0.34)",
-      };
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const ch = grid[r][c];
           const x = ox + c * cell;
           const y = oy + r * cell;
-          ctx.fillStyle = tileColors[ch] || tileColors.F;
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.roundRect(x + 2, y + 2, cell - 4, cell - 4, 10);
-          ctx.fill();
-          ctx.stroke();
+          ctx.fillStyle = ch === "H" ? "#ffd9dc" : ch === "G" ? tok.brass : ch === "S" ? "#d5e3ff" : tok.paperCard;
+          ctx.strokeStyle = tok.rule;
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+          ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
 
-          ctx.fillStyle = "#e2f1ff";
-          ctx.font = `700 ${Math.max(12, Math.floor(cell * 0.24))}px Inter, sans-serif`;
+          ctx.fillStyle = ch === "H" ? tok.crimson : ch === "G" ? "#ffffff" : tok.ink;
+          ctx.font = `700 ${Math.max(11, Math.floor(cell * 0.22))}px 'Space Mono', monospace`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(ch === "G" ? "★ GOAL" : ch === "H" ? "✕ HOLE" : ch, x + cell / 2, y + cell / 2);
+          ctx.fillText(ch === "G" ? "GOAL" : ch === "H" ? "HOLE" : ch, x + cell / 2, y + cell / 2);
         }
       }
 
-      // Agent beacon
       const ax = ox + pc * cell + cell / 2;
       const ay = oy + pr * cell + cell / 2;
-      ctx.fillStyle = "#f59e0b";
-      ctx.shadowColor = "#f59e0b";
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.arc(ax, ay, cell * 0.24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+      ctx.fillStyle = tok.navy;
+      ctx.fillRect(ax - cell * 0.19, ay - cell * 0.19, cell * 0.38, cell * 0.38);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ax - cell * 0.19, ay - cell * 0.19, cell * 0.38, cell * 0.38);
       return;
     }
 
@@ -225,33 +251,30 @@ window.RLSim = (() => {
       const scale = Math.min(w / 5.4, 120);
       const cx = w / 2 + cartX * scale;
 
-      ctx.strokeStyle = "rgba(142, 166, 201, 0.45)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = tok.rule;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(w / 2 - 2.4 * scale, trackY);
       ctx.lineTo(w / 2 + 2.4 * scale, trackY);
       ctx.stroke();
 
-      ctx.fillStyle = "#0ea5e9";
-      ctx.beginPath();
-      ctx.roundRect(cx - 36, trackY - 22, 72, 34, 8);
-      ctx.fill();
+      ctx.fillStyle = tok.navy;
+      ctx.strokeStyle = tok.rule;
+      ctx.fillRect(cx - 34, trackY - 22, 68, 32);
+      ctx.strokeRect(cx - 34, trackY - 22, 68, 32);
 
       const poleLen = 135;
       const tipX = cx + Math.sin(theta) * poleLen;
       const tipY = trackY - 22 - Math.cos(theta) * poleLen;
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 8;
-      ctx.lineCap = "round";
+      ctx.strokeStyle = tok.brass;
+      ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.moveTo(cx, trackY - 22);
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(cx, trackY - 22, 6, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = tok.crimson;
+      ctx.fillRect(cx - 4, trackY - 26, 8, 8);
       return;
     }
 
@@ -261,8 +284,8 @@ window.RLSim = (() => {
       const mapX = (x) => ((x + 1.2) / 1.8) * (w - 80) + 40;
       const mapY = (x) => h * 0.56 - Math.sin(3 * x) * (h * 0.25);
 
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = tok.navy;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       for (let x = -1.2; x <= 0.601; x += 0.02) {
         const px = mapX(x), py = mapY(x);
@@ -271,27 +294,24 @@ window.RLSim = (() => {
       }
       ctx.stroke();
 
-      // Goal flag
       const fx = mapX(0.5), fy = mapY(0.5);
-      ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = tok.crimson;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(fx, fy);
       ctx.lineTo(fx, fy - 42);
       ctx.stroke();
-      ctx.fillStyle = "#10b981";
-      ctx.fillRect(fx, fy - 42, 22, 14);
+      ctx.fillStyle = tok.crimson;
+      ctx.fillRect(fx, fy - 42, 22, 13);
 
-      // Car
       const cx = mapX(pos), cy = mapY(pos);
-      ctx.fillStyle = "#f59e0b";
-      ctx.beginPath();
-      ctx.arc(cx, cy - 10, 14, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = tok.brass;
+      ctx.strokeStyle = tok.rule;
+      ctx.fillRect(cx - 12, cy - 18, 24, 14);
+      ctx.strokeRect(cx - 12, cy - 18, 24, 14);
       return;
     }
 
-    // Generic / Acrobot double pendulum
     const obs = Array.isArray(frame.obs) ? frame.obs : [1, 0, 1, 0];
     const cx = w / 2, cy = h * 0.48, L = 82;
     const x1 = cx + L * (obs[1] || 0);
@@ -301,33 +321,31 @@ window.RLSim = (() => {
     const x2 = x1 + L * Math.sin(th1 + th2);
     const y2 = y1 + L * Math.cos(th1 + th2);
 
-    ctx.strokeStyle = "rgba(16, 185, 129, 0.45)";
-    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = tok.crimson;
+    ctx.setLineDash([5, 5]);
     ctx.beginPath();
     ctx.moveTo(40, cy - L);
     ctx.lineTo(w - 40, cy - L);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = tok.navy;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    ctx.fillStyle = "#f59e0b";
-    ctx.beginPath();
-    ctx.arc(x2, y2, 8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = tok.brass;
+    ctx.fillRect(x2 - 6, y2 - 6, 12, 12);
   }
 
   return {
     initFX,
     setFX: (v) => { fxEnabled = Boolean(v); },
     isFX: () => fxEnabled,
-    triggerThemeReveal,
+    triggerThemeShutter,
     drawSeriesChart,
     renderEnvironmentFrame,
   };

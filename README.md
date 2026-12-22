@@ -1,6 +1,6 @@
 # AgentForge RL Studio
 
-An interactive Reinforcement Learning & M.Tech research playground built on **FastAPI**, **PyTorch**, **Gymnasium**, and a custom **Cyber-Cobalt & Solar-Amber** studio UI (`http://127.0.0.1:8004/`).
+An interactive Reinforcement Learning & M.Tech research playground built on **FastAPI**, **PyTorch**, **Gymnasium**, and a **Swiss Blueprint Vellum** workbench UI generated with Google Stitch (`http://127.0.0.1:8004/`).
 
 ## Features
 
