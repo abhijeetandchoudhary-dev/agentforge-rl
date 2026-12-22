@@ -106,6 +106,9 @@
     const res = await fetch("/api/runs");
     const d = await res.json();
     state.runs = d.runs || [];
+    if (state.compareSelected.size === 0 && state.runs.length) {
+      state.runs.slice(0, 2).forEach((r) => state.compareSelected.add(r.run_name));
+    }
     updateRunSelectors();
     renderRunsGrid();
     renderCompareList();
@@ -166,7 +169,8 @@
       return;
     }
     const cols = policyMap.cols;
-    container.style.gridTemplateColumns = `repeat(${cols}, minmax(48px, 1fr))`;
+    container.style.maxWidth = cols > 4 ? "460px" : "340px";
+    container.style.gridTemplateColumns = `repeat(${cols}, minmax(${cols > 4 ? 32 : 48}px, 1fr))`;
     container.innerHTML = "";
     policyMap.grid.flat().forEach((tile, idx) => {
       const val = policyMap.values[idx] || 0;
@@ -269,9 +273,17 @@
     }
   }
 
+  function setBusy(btn, busy, idleText, busyText) {
+    if (!btn) return;
+    btn.disabled = busy;
+    btn.textContent = busy ? busyText : idleText;
+  }
+
   async function runCompareSweep(specs) {
     const envId = $("sweep-env").value;
     const episodes = Number($("sweep-episodes").value);
+    const sweepBtns = [$("btn-sweep-explore"), $("btn-sweep-shaping"), $("btn-sweep-algo")];
+    sweepBtns.forEach((b) => { if (b) b.disabled = true; });
     setActiveTab("lab");
     $("train-progress-wrap").classList.remove("hidden");
     $("ticker-live-tag").textContent = "SWEEP";
@@ -304,6 +316,8 @@
       );
     } catch (err) {
       alert(err.message);
+    } finally {
+      sweepBtns.forEach((b) => { if (b) b.disabled = false; });
     }
   }
 
@@ -418,20 +432,26 @@
 
   async function loadRollout() {
     const runName = $("play-run-select").value;
-    if (!runName) return;
+    if (!runName) return alert("Train or select a saved run first.");
+    const btn = $("btn-run-rollout");
+    setBusy(btn, true, "RUN ROLLOUT", "SIMULATING...");
     stopPlayback();
     const regime = $("play-regime-select").value;
     const seed = $("play-seed").value || 101;
-    const res = await fetch(`/api/runs/${encodeURIComponent(runName)}/rollout?seed=${seed}&regime=${encodeURIComponent(regime)}`);
-    if (!res.ok) return alert("Failed to run rollout");
-    state.rollout = await res.json();
-    state.playIndex = 0;
-    const maxStep = Math.max(0, state.rollout.frames.length - 1);
-    const scrub = $("play-scrubber");
-    scrub.max = String(maxStep);
-    scrub.value = "0";
-    updatePlaybackFrame(0);
-    togglePlayback(true);
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runName)}/rollout?seed=${seed}&regime=${encodeURIComponent(regime)}`);
+      if (!res.ok) return alert("Failed to run rollout");
+      state.rollout = await res.json();
+      state.playIndex = 0;
+      const maxStep = Math.max(0, state.rollout.frames.length - 1);
+      const scrub = $("play-scrubber");
+      scrub.max = String(maxStep);
+      scrub.value = "0";
+      updatePlaybackFrame(0);
+      togglePlayback(true);
+    } finally {
+      setBusy(btn, false, "RUN ROLLOUT", "SIMULATING...");
+    }
   }
 
   function updatePlaybackFrame(idx) {
@@ -472,33 +492,59 @@
 
   async function runGeneralizationEval() {
     const runName = $("gen-run-select").value;
-    if (!runName) return;
+    if (!runName) return alert("Select a saved run first.");
+    const btn = $("btn-run-gen");
     const box = $("gen-results");
+    setBusy(btn, true, "EVALUATE SHIFT", "EVALUATING...");
     box.innerHTML = `<div class="mono-muted">EVALUATING PERTURBED REGIMES...</div>`;
-    const res = await fetch(`/api/runs/${encodeURIComponent(runName)}/generalize`, { method: "POST" });
-    if (!res.ok) { box.innerHTML = `<div class="mono-muted">GENERALIZATION EVALUATION FAILED.</div>`; return; }
-    const data = await res.json();
-    box.innerHTML = "";
-    data.regimes.forEach((item) => {
-      const rate = (Number(item.summary.success_rate || 0) * 100).toFixed(1);
-      const card = document.createElement("div");
-      card.className = "gen-cell";
-      card.innerHTML = `
-        <div class="section-bar" style="padding-bottom:6px;">
-          <strong class="mono" style="font-size:0.74rem;">${item.regime.toUpperCase()}</strong>
-          <span class="ticker-tag">${rate}% WIN</span>
-        </div>
-        <div class="mono-muted" style="margin-top:6px;">MEAN REWARD: ${Number(item.summary.mean || 0).toFixed(2)}</div>
-        <div class="gen-track"><div class="gen-bar" style="width:${rate}%"></div></div>
-      `;
-      box.appendChild(card);
-    });
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runName)}/generalize`, { method: "POST" });
+      if (!res.ok) { box.innerHTML = `<div class="mono-muted">GENERALIZATION EVALUATION FAILED.</div>`; return; }
+      const data = await res.json();
+      box.innerHTML = "";
+      data.regimes.forEach((item) => {
+        const rate = (Number(item.summary.success_rate || 0) * 100).toFixed(1);
+        const card = document.createElement("div");
+        card.className = "gen-cell";
+        card.innerHTML = `
+          <div class="section-bar" style="padding-bottom:6px;">
+            <strong class="mono" style="font-size:0.74rem;">${item.regime.toUpperCase()}</strong>
+            <span class="ticker-tag">${rate}% WIN</span>
+          </div>
+          <div class="mono-muted" style="margin-top:6px;">MEAN REWARD: ${Number(item.summary.mean || 0).toFixed(2)}</div>
+          <div class="gen-track"><div class="gen-bar" style="width:${rate}%"></div></div>
+        `;
+        box.appendChild(card);
+      });
+    } finally {
+      setBusy(btn, false, "EVALUATE SHIFT", "EVALUATING...");
+    }
+  }
+
+  function setGuideVisible(show) {
+    const card = $("guide-card");
+    const btn = $("btn-guide");
+    if (card) card.classList.toggle("hidden", !show);
+    if (btn) btn.classList.toggle("active", show);
+    try { localStorage.setItem("af_rl_guide_visible", show ? "1" : "0"); } catch {}
   }
 
   function bindEvents() {
     document.querySelectorAll(".rail-item").forEach((btn) =>
       btn.addEventListener("click", () => setActiveTab(btn.dataset.tab))
     );
+    document.querySelectorAll(".guide-step[data-jump]").forEach((step) =>
+      step.addEventListener("click", () => setActiveTab(step.dataset.jump))
+    );
+    $("btn-hide-guide")?.addEventListener("click", () => setGuideVisible(false));
+    $("btn-guide")?.addEventListener("click", () => {
+      setActiveTab("lab");
+      const hidden = $("guide-card")?.classList.contains("hidden");
+      setGuideVisible(Boolean(hidden));
+    });
+    try {
+      if (localStorage.getItem("af_rl_guide_visible") === "0") setGuideVisible(false);
+    } catch {}
     $("cfg-env").addEventListener("change", syncEnvDefaults);
     $("train-form").addEventListener("submit", startSingleTraining);
     $("btn-refresh-runs").addEventListener("click", refreshRuns);

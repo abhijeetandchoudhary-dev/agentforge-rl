@@ -50,6 +50,9 @@
           <span class="sys-dot"></span>
           <span id="device-text">CPU / PyTorch</span>
         </div>
+        <button type="button" class="rail-action-btn active" id="btn-guide">
+          <span>? WORKBENCH GUIDE</span>
+        </button>
         <button type="button" class="rail-action-btn" id="btn-theme">
           <span id="theme-label">Mode: Paper Light</span>
         </button>
@@ -177,6 +180,38 @@
           </aside>
 
           <div class="bench-canvas drafting-grid">
+            <div class="sheet-card guide-card" id="guide-card">
+              <div class="guide-head">
+                <div>
+                  <div class="mono-title">00 // ABOUT &amp; OPERATING GUIDE</div>
+                  <p class="guide-intro">
+                    <strong>AgentForge RL Studio</strong> is an interactive Reinforcement Learning workbench (PyTorch + Gymnasium) to train
+                    <strong>Q-Learning, SARSA, DQN, and Double DQN</strong> agents live, inspect learned policies, and benchmark exploration,
+                    reward shaping, and generalization across environments.
+                  </p>
+                </div>
+                <button type="button" class="btn-outline small" id="btn-hide-guide">HIDE GUIDE</button>
+              </div>
+              <div class="guide-steps">
+                <div class="guide-step" data-jump="lab">
+                  <span class="guide-idx">01 TRAINING BENCH</span>
+                  <p>Pick an environment, algorithm, exploration rule &amp; shaping mode on the left, then click <strong>START RUN</strong> to stream live curves &amp; Q-policy arrows.</p>
+                </div>
+                <div class="guide-step" data-jump="playback">
+                  <span class="guide-idx">02 SIMULATOR ARENA →</span>
+                  <p>Select any trained checkpoint, choose Nominal or Perturbed dynamics, and click <strong>RUN ROLLOUT</strong> to animate the agent step-by-step on canvas.</p>
+                </div>
+                <div class="guide-step" data-jump="compare">
+                  <span class="guide-idx">03 ABLATION MATRIX →</span>
+                  <p>Launch 1-click <strong>Exploration</strong>, <strong>Shaping</strong>, or <strong>DQN vs Double DQN</strong> sweeps, inspect AUC/Solve metrics, and run <strong>EVALUATE SHIFT</strong>.</p>
+                </div>
+                <div class="guide-step" data-jump="runs">
+                  <span class="guide-idx">04 ARTIFACT ARCHIVE →</span>
+                  <p>Browse saved checkpoints and Matplotlib charts from CLI or Studio runs—re-open any run for inspection, playback, or cleanup.</p>
+                </div>
+              </div>
+            </div>
+
             <div class="deck-grid">
               <div class="sheet-card">
                 <div class="sheet-head">

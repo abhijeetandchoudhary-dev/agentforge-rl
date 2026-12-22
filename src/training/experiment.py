@@ -394,9 +394,26 @@ def load_run_series(run_dir: Path, window: int = 25) -> Dict[str, Any]:
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
     summary = summarize_rewards(rewards)
     summary["success_rate"] = success_rate(successes)
-    env_id = meta.get("config", {}).get("env_id", "FrozenLake-v1" if is_lake else "CartPole-v1")
+    if "config" not in meta:
+        meta["config"] = {
+            "env_id": "FrozenLake-v1" if is_lake else "CartPole-v1",
+            "algorithm": "dqn" if "dqn" in run_dir.name.lower() else "q_learning",
+            "exploration": "epsilon_greedy",
+            "reward_shaping": "none",
+            "episodes": len(rewards),
+        }
+    env_id = meta["config"].get("env_id", "FrozenLake-v1" if is_lake else "CartPole-v1")
     thresh = float(SUPPORTED_ENVS.get(env_id, {}).get("success_threshold", 0.0))
     summary["episodes_to_solve"] = episodes_to_solve(rewards, thresh, window=window)
+
+    if env_id.startswith("FrozenLake") and not meta.get("policy_map"):
+        try:
+            env, obs_space, _ = make_env(env_id, seed=42, is_slippery=bool(meta["config"].get("is_slippery", True)))
+            agent, _, is_neural = _load_saved_agent(run_dir, env, env_id, meta["config"])
+            meta["policy_map"] = _policy_snapshot(agent, env, env_id, is_neural, obs_space)
+            env.close()
+        except Exception:
+            pass
 
     return {
         "run_name": run_dir.name,

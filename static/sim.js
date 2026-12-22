@@ -138,8 +138,9 @@ window.RLSim = (() => {
       return;
     }
 
-    let minY = Infinity, maxY = -Infinity;
+    let minY = Infinity, maxY = -Infinity, maxPoints = 0;
     for (const s of valid) {
+      maxPoints = Math.max(maxPoints, s.values.length);
       for (const v of s.values) {
         if (v < minY) minY = v;
         if (v > maxY) maxY = v;
@@ -176,6 +177,15 @@ window.RLSim = (() => {
     ctx.moveTo(pad.left, pad.top);
     ctx.lineTo(pad.left, pad.top + ph);
     ctx.stroke();
+
+    // X-axis sample ticks
+    if (maxPoints > 1) {
+      ctx.fillStyle = tok.muted;
+      ctx.textAlign = "center";
+      ctx.fillText("1", pad.left, pad.top + ph + 16);
+      ctx.fillText(String(Math.ceil(maxPoints / 2)), pad.left + pw / 2, pad.top + ph + 16);
+      ctx.fillText(String(maxPoints), pad.left + pw, pad.top + ph + 16);
+    }
 
     for (const s of valid) {
       const vals = s.values;
